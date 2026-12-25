@@ -10,8 +10,8 @@
 #include <SDL3/SDL_main.h>
 #include <chrono>
 #include <thread>
-
-
+#include "APU.hpp"
+#include "Audio.hpp"
 
 int main(int argc, char* argv[])
 {
@@ -64,6 +64,12 @@ int main(int argc, char* argv[])
 
     ppu.insertCartridge(cartridge);
     bus.connectPPU(ppu);
+
+    APU apu;
+    apu.reset();
+
+    bus.connectAPU(apu);
+    apu.connectBus(bus);
 
     std::cout << "\n--- Bus Tests ---\n";
 
@@ -130,6 +136,15 @@ int main(int argc, char* argv[])
         return 1;
     }
 
+    Audio audio;
+
+    if (!audio.initialize())
+    {
+        display.shutdown();
+
+        return 1;
+    }
+
     using Clock = std::chrono::steady_clock;
 
     constexpr double NES_FPS = 60.0988;
@@ -149,6 +164,7 @@ int main(int argc, char* argv[])
         {
             break;
         }
+
         uint64_t previousCycles = cpu.totalCycles;
 
         // Execute one CPU instruction.
@@ -161,9 +177,13 @@ int main(int argc, char* argv[])
         uint64_t elapsedCycles =
             cpu.totalCycles - previousCycles;
 
-        // Advance the PPU three times per CPU cycle.
-        for (uint64_t i = 0; i < elapsedCycles * 3; i++)
+        // Advance the APU and PPU.
+        for (uint64_t i = 0; i < elapsedCycles; i++)
         {
+            apu.clock();
+
+            ppu.clock();
+            ppu.clock();
             ppu.clock();
         }
 
@@ -177,8 +197,30 @@ int main(int argc, char* argv[])
 
             cpu.totalCycles += dmaCycles;
 
-            for (uint64_t i = 0; i < dmaCycles * 3; i++)
+            for (uint64_t i = 0; i < dmaCycles; i++)
             {
+                apu.clock();
+
+                ppu.clock();
+                ppu.clock();
+                ppu.clock();
+            }
+        }
+
+        // Handle DMC DMA CPU stalls.
+        uint32_t dmcCycles = 0;
+
+        while ((dmcCycles =
+            apu.consumeDMCStallCycles()) > 0)
+        {
+            cpu.totalCycles += dmcCycles;
+
+            for (uint32_t i = 0; i < dmcCycles; i++)
+            {
+                apu.clock();
+
+                ppu.clock();
+                ppu.clock();
                 ppu.clock();
             }
         }
@@ -195,12 +237,53 @@ int main(int argc, char* argv[])
             elapsedCycles =
                 cpu.totalCycles - previousCycles;
 
-            for (uint64_t i = 0; i < elapsedCycles * 3; i++)
+            for (uint64_t i = 0; i < elapsedCycles; i++)
             {
+                apu.clock();
+
+                ppu.clock();
+                ppu.clock();
                 ppu.clock();
             }
         }
 
+        // Handle an APU-generated interrupt.
+        else if (apu.isIRQPending())
+        {
+            previousCycles = cpu.totalCycles;
+
+            cpu.irq();
+
+            elapsedCycles =
+                cpu.totalCycles - previousCycles;
+
+            for (uint64_t i = 0; i < elapsedCycles; i++)
+            {
+                apu.clock();
+
+                ppu.clock();
+                ppu.clock();
+                ppu.clock();
+            }
+        }
+
+        // Handle DMC stalls generated during interrupts.
+        while ((dmcCycles =
+            apu.consumeDMCStallCycles()) > 0)
+        {
+            cpu.totalCycles += dmcCycles;
+
+            for (uint32_t i = 0; i < dmcCycles; i++)
+            {
+                apu.clock();
+
+                ppu.clock();
+                ppu.clock();
+                ppu.clock();
+            }
+        }
+
+        // Render completed frame.
         if (ppu.frameComplete)
         {
             ppu.frameComplete = false;
@@ -208,19 +291,65 @@ int main(int argc, char* argv[])
             ppu.renderSprites();
             display.render(ppu);
 
+            audio.submitSamples(apu.getAudioBuffer());
+
+            apu.clearAudioBuffer();
+
             // Advance the target frame time.
             nextFrameTime += frameDuration;
 
             // Wait until the next frame is due.
             std::this_thread::sleep_until(nextFrameTime);
 
-            // Prevent excessive catch-up after a long delay.
+            // Prevent excessive catch-up.
             if (Clock::now() - nextFrameTime > frameDuration * 3)
             {
                 nextFrameTime = Clock::now();
             }
         }
     }
+
+
+    std::cout << std::dec;
+
+    std::cout << "\nCPU cycles: "
+        << cpu.totalCycles << "\n";
+
+    std::cout << "APU cycles: "
+        << apu.totalCycles << "\n";
+
+    if (cpu.totalCycles == apu.totalCycles)
+    {
+        std::cout << "APU SYNCHRONIZATION PASSED\n";
+    }
+    else
+    {
+        std::cout << "APU SYNCHRONIZATION FAILED\n";
+    }
+
+
+    std::cout << "\n--- Audio Timing ---\n";
+
+    std::cout << "Generated samples: "
+        << apu.getGeneratedSampleCount() << "\n";
+
+    uint64_t expectedSamples =
+        cpu.totalCycles * 48000ULL / 1789773ULL;
+
+    std::cout << "Expected samples: "
+        << expectedSamples << "\n";
+
+    if (apu.getGeneratedSampleCount() == expectedSamples)
+    {
+        std::cout << "AUDIO TIMING PASSED\n";
+    }
+    else
+    {
+        std::cout << "AUDIO TIMING FAILED\n";
+    }
+
+
+    audio.shutdown();
 
     display.shutdown();
 

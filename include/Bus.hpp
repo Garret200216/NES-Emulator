@@ -5,6 +5,7 @@
 #include "Cartridge.hpp"
 #include "PPU.hpp"
 #include "Controller.hpp"
+#include "APU.hpp"
 
 class Bus
 {
@@ -18,6 +19,8 @@ public:
 
     void connectPPU(PPU& p);
 
+    void connectAPU(APU& a);
+
     bool dmaPending = false;
 
     Controller controller1;
@@ -26,4 +29,5 @@ public:
 private:
     Cartridge* cartridge = nullptr;
     PPU* ppu = nullptr;
+    APU* apu = nullptr;
 };

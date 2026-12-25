@@ -36,6 +36,11 @@ uint8_t Bus::cpuRead(uint16_t address)
         return controller2.read();
     }
 
+    if (address == 0x4015)
+    {
+        return apu ? apu->cpuRead(address) : 0;
+    }
+
     // Mapper 0 cartridge ROM.
     if (address >= 0x8000 && cartridge != nullptr)
     {
@@ -63,6 +68,18 @@ uint8_t Bus::cpuRead(uint16_t address)
 
 void Bus::cpuWrite(uint16_t address, uint8_t data)
 {
+    if ((address >= 0x4000 && address <= 0x4013) ||
+        address == 0x4015 ||
+        address == 0x4017)
+    {
+        if (apu)
+        {
+            apu->cpuWrite(address, data);
+        }
+
+        return;
+    }
+
     if (address == 0x4016)
     {
         controller1.write(data);
@@ -112,4 +129,10 @@ void Bus::cpuWrite(uint16_t address, uint8_t data)
 void Bus::connectPPU(PPU& p)
 {
     ppu = &p;
+}
+
+
+void Bus::connectAPU(APU& a)
+{
+    apu = &a;
 }
