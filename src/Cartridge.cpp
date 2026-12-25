@@ -4,6 +4,7 @@
 #include "Mapper000.hpp"
 #include "Mapper002.hpp"
 #include "Mapper003.hpp"
+#include "Mapper007.hpp"
 
 bool Cartridge::load(const std::string& filename)
 {
@@ -144,6 +145,13 @@ bool Cartridge::initializeMapper()
         );
     case 3:
         mapper = std::make_unique<Mapper003>(
+            prgBanks,
+            chrBanks,
+            chrRAM,
+            mirroring
+        );
+    case 7:
+        mapper = std::make_unique<Mapper007>(
             prgBanks,
             chrBanks,
             chrRAM,
