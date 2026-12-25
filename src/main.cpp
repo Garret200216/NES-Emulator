@@ -12,6 +12,7 @@
 #include <thread>
 #include "APU.hpp"
 #include "Audio.hpp"
+#include "Mapper.hpp"
 
 int main(int argc, char* argv[])
 {

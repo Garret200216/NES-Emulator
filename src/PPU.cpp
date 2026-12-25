@@ -13,17 +13,29 @@ uint16_t PPU::mirrorNametable(uint16_t address)
     uint16_t table = address / 0x0400;
     uint16_t offset = address & 0x03FF;
 
-    if (cartridge && cartridge->fourScreenMirroring)
+    Mirroring mirroring = cartridge
+        ? cartridge->getMirroring()
+        : Mirroring::Horizontal;
+
+    switch (mirroring)
     {
+    case Mirroring::Vertical:
+        return (table & 1) * 0x0400 + offset;
+
+    case Mirroring::Horizontal:
+        return (table >> 1) * 0x0400 + offset;
+
+    case Mirroring::OneScreenLower:
+        return offset;
+
+    case Mirroring::OneScreenUpper:
+        return 0x0400 + offset;
+
+    case Mirroring::FourScreen:
         return address;
     }
 
-    if (cartridge && cartridge->verticalMirroring)
-    {
-        return (table % 2) * 0x0400 + offset;
-    }
-
-    return (table / 2) * 0x0400 + offset;
+    return offset;
 }
 
 uint16_t PPU::mirrorPalette(uint16_t address)
@@ -48,11 +60,12 @@ uint8_t PPU::ppuRead(uint16_t address)
     // Pattern tables
     if (address <= 0x1FFF)
     {
+        uint8_t data = 0;
+
         if (cartridge &&
-            cartridge->mapperID == 0 &&
-            address < cartridge->chrROM.size())
+            cartridge->ppuRead(address, data))
         {
-            return cartridge->chrROM[address];
+            return data;
         }
 
         return 0;
@@ -75,12 +88,9 @@ void PPU::ppuWrite(uint16_t address, uint8_t data)
     // Pattern tables
     if (address <= 0x1FFF)
     {
-        if (cartridge &&
-            cartridge->mapperID == 0 &&
-            cartridge->chrRAM &&
-            address < cartridge->chrROM.size())
+        if (cartridge)
         {
-            cartridge->chrROM[address] = data;
+            cartridge->ppuWrite(address, data);
         }
 
         return;

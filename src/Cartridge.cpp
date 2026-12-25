@@ -1,6 +1,8 @@
 #include "Cartridge.hpp"
 #include <fstream>
 #include <iostream>
+#include "Mapper000.hpp"
+#include "Mapper002.hpp"
 
 bool Cartridge::load(const std::string& filename)
 {
@@ -97,5 +99,159 @@ bool Cartridge::load(const std::string& filename)
         }
     }
 
+    if (!initializeMapper())
+    {
+        std::cerr << "Unsupported mapper: "
+            << mapperID << "\n";
+
+        return false;
+    }
+
     return true;
+}
+
+bool Cartridge::initializeMapper()
+{
+    mapper.reset();
+
+    Mirroring mirroring = Mirroring::Horizontal;
+
+    if (fourScreenMirroring)
+    {
+        mirroring = Mirroring::FourScreen;
+    }
+    else if (verticalMirroring)
+    {
+        mirroring = Mirroring::Vertical;
+    }
+
+    switch (mapperID)
+    {
+    case 0:
+        mapper = std::make_unique<Mapper000>(
+            prgBanks,
+            chrBanks,
+            chrRAM,
+            mirroring
+        );
+    case 2:
+        mapper = std::make_unique<Mapper002>(
+            prgBanks,
+            chrBanks,
+            chrRAM,
+            mirroring
+        );
+
+        break;
+
+        break;
+
+    default:
+        return false;
+    }
+
+    mapper->reset();
+
+    return true;
+}
+
+bool Cartridge::cpuRead(
+    uint16_t address,
+    uint8_t& data
+)
+{
+    uint32_t mappedAddress = 0;
+
+    if (mapper &&
+        mapper->cpuMapRead(address, mappedAddress))
+    {
+        if (mappedAddress < prgROM.size())
+        {
+            data = prgROM[mappedAddress];
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool Cartridge::cpuWrite(
+    uint16_t address,
+    uint8_t data
+)
+{
+    uint32_t mappedAddress = 0;
+
+    if (mapper &&
+        mapper->cpuMapWrite(
+            address,
+            mappedAddress,
+            data))
+    {
+        // Reserved for future writable cartridge
+        // memory mapping.
+        return true;
+    }
+
+    return false;
+}
+
+bool Cartridge::ppuRead(
+    uint16_t address,
+    uint8_t& data
+)
+{
+    uint32_t mappedAddress = 0;
+
+    if (mapper &&
+        mapper->ppuMapRead(address, mappedAddress))
+    {
+        if (mappedAddress < chrROM.size())
+        {
+            data = chrROM[mappedAddress];
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool Cartridge::ppuWrite(
+    uint16_t address,
+    uint8_t data
+)
+{
+    uint32_t mappedAddress = 0;
+
+    if (mapper &&
+        mapper->ppuMapWrite(address, mappedAddress))
+    {
+        if (mappedAddress < chrROM.size())
+        {
+            chrROM[mappedAddress] = data;
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+Mirroring Cartridge::getMirroring() const
+{
+    if (mapper)
+    {
+        return mapper->getMirroring();
+    }
+
+    if (fourScreenMirroring)
+    {
+        return Mirroring::FourScreen;
+    }
+
+    return verticalMirroring
+        ? Mirroring::Vertical
+        : Mirroring::Horizontal;
 }

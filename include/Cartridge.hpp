@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <memory>
+
+#include "Mapper.hpp"
 
 class Cartridge
 {
@@ -22,4 +25,17 @@ public:
     bool fourScreenMirroring = false;
     bool chrRAM = false;
     bool nes2 = false;
+
+    bool initializeMapper();
+
+    bool cpuRead(uint16_t address, uint8_t& data);
+    bool cpuWrite(uint16_t address, uint8_t data);
+
+    bool ppuRead(uint16_t address, uint8_t& data);
+    bool ppuWrite(uint16_t address, uint8_t data);
+
+    Mirroring getMirroring() const;
+
+private:
+    std::unique_ptr<Mapper> mapper;
 };

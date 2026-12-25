@@ -44,20 +44,13 @@ uint8_t Bus::cpuRead(uint16_t address)
     // Mapper 0 cartridge ROM.
     if (address >= 0x8000 && cartridge != nullptr)
     {
-        if (cartridge->mapperID == 0)
+        if (cartridge)
         {
-            if (cartridge->prgROM.size() == 16384)
-            {
-                return cartridge->prgROM[
-                    address & 0x3FFF
-                ];
-            }
+            uint8_t data = 0;
 
-            if (cartridge->prgROM.size() == 32768)
+            if (cartridge->cpuRead(address, data))
             {
-                return cartridge->prgROM[
-                    address & 0x7FFF
-                ];
+                return data;
             }
         }
     }
@@ -68,6 +61,12 @@ uint8_t Bus::cpuRead(uint16_t address)
 
 void Bus::cpuWrite(uint16_t address, uint8_t data)
 {
+    if (address >= 0x4020 && cartridge)
+    {
+        cartridge->cpuWrite(address, data);
+        return;
+    }
+
     if ((address >= 0x4000 && address <= 0x4013) ||
         address == 0x4015 ||
         address == 0x4017)

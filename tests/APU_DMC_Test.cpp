@@ -51,6 +51,8 @@ int main()
     cartridge.prgBanks = 2;
     cartridge.prgROM.resize(32768, 0);
 
+    cartridge.initializeMapper();
+
     Bus bus;
     bus.insertCartridge(cartridge);
 
@@ -390,7 +392,7 @@ int main()
     std::fill(
         cartridge.prgROM.begin(),
         cartridge.prgROM.end(),
-        0x55
+        static_cast<uint8_t>(0x55)
     );
 
     // The first 64 bytes are balanced samples.
