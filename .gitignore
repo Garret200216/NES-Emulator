@@ -1,0 +1,17 @@
+.vs/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.user
+*.suo
+*.lib
+*.dll
+*.nes
+*.bmp
+external/
+build/
+Debug/
+Release/
+x64/
+NES-Emulator/
