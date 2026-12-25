@@ -3,6 +3,7 @@
 #include <iostream>
 #include "Mapper000.hpp"
 #include "Mapper002.hpp"
+#include "Mapper003.hpp"
 
 bool Cartridge::load(const std::string& filename)
 {
@@ -141,9 +142,13 @@ bool Cartridge::initializeMapper()
             chrRAM,
             mirroring
         );
-
-        break;
-
+    case 3:
+        mapper = std::make_unique<Mapper003>(
+            prgBanks,
+            chrBanks,
+            chrRAM,
+            mirroring
+        );
         break;
 
     default:
