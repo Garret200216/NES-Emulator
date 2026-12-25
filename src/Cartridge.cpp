@@ -5,6 +5,7 @@
 #include "Mapper002.hpp"
 #include "Mapper003.hpp"
 #include "Mapper007.hpp"
+#include "Mapper001.hpp"
 
 bool Cartridge::load(const std::string& filename)
 {
@@ -115,6 +116,7 @@ bool Cartridge::load(const std::string& filename)
 bool Cartridge::initializeMapper()
 {
     mapper.reset();
+    prgRAM.clear();
 
     Mirroring mirroring = Mirroring::Horizontal;
 
@@ -136,6 +138,20 @@ bool Cartridge::initializeMapper()
             chrRAM,
             mirroring
         );
+        break;
+
+    case 1:
+        mapper = std::make_unique<Mapper001>(
+            prgBanks,
+            chrBanks,
+            chrRAM,
+            mirroring
+        );
+
+        prgRAM.resize(8192, 0);
+
+        break;
+
     case 2:
         mapper = std::make_unique<Mapper002>(
             prgBanks,
@@ -143,6 +159,8 @@ bool Cartridge::initializeMapper()
             chrRAM,
             mirroring
         );
+        break;
+
     case 3:
         mapper = std::make_unique<Mapper003>(
             prgBanks,
@@ -150,6 +168,8 @@ bool Cartridge::initializeMapper()
             chrRAM,
             mirroring
         );
+        break;
+
     case 7:
         mapper = std::make_unique<Mapper007>(
             prgBanks,
@@ -173,6 +193,29 @@ bool Cartridge::cpuRead(
     uint8_t& data
 )
 {
+    // Cartridge PRG RAM.
+
+    if (address >= 0x6000 &&
+        address <= 0x7FFF)
+    {
+        if (mapper &&
+            mapper->isPRGRAMEnabled())
+        {
+            uint32_t offset = address - 0x6000;
+
+            if (offset < prgRAM.size())
+            {
+                data = prgRAM[offset];
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Cartridge PRG ROM.
+
     uint32_t mappedAddress = 0;
 
     if (mapper &&
@@ -194,16 +237,34 @@ bool Cartridge::cpuWrite(
     uint8_t data
 )
 {
+    if (address >= 0x6000 &&
+        address <= 0x7FFF)
+    {
+        if (mapper &&
+            mapper->isPRGRAMEnabled())
+        {
+            uint32_t offset = address - 0x6000;
+
+            if (offset < prgRAM.size())
+            {
+                prgRAM[offset] = data;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     uint32_t mappedAddress = 0;
 
     if (mapper &&
         mapper->cpuMapWrite(
             address,
             mappedAddress,
-            data))
+            data
+        ))
     {
-        // Reserved for future writable cartridge
-        // memory mapping.
         return true;
     }
 

@@ -75,6 +75,11 @@ public:
         (void)ppuCycle;
     }
 
+    virtual bool isPRGRAMEnabled() const
+    {
+        return false;
+    }
+
 protected:
     uint16_t prgBanks;
     uint16_t chrBanks;

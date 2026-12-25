@@ -41,17 +41,14 @@ uint8_t Bus::cpuRead(uint16_t address)
         return apu ? apu->cpuRead(address) : 0;
     }
 
-    // Mapper 0 cartridge ROM.
-    if (address >= 0x8000 && cartridge != nullptr)
+    // Cartridge memory (PRG ROM, PRG RAM and expansion).
+    if (address >= 0x4020 && cartridge != nullptr)
     {
-        if (cartridge)
-        {
-            uint8_t data = 0;
+        uint8_t data = 0;
 
-            if (cartridge->cpuRead(address, data))
-            {
-                return data;
-            }
+        if (cartridge->cpuRead(address, data))
+        {
+            return data;
         }
     }
 

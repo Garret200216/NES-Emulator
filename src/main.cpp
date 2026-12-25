@@ -4,15 +4,12 @@
 #include <iomanip>
 #include "CPU.hpp"
 #include "PPU.hpp"
-#include <fstream>
-#include <string>
 #include "Display.hpp"
 #include <SDL3/SDL_main.h>
 #include <chrono>
 #include <thread>
 #include "APU.hpp"
 #include "Audio.hpp"
-#include "Mapper.hpp"
 
 int main(int argc, char* argv[])
 {
@@ -53,7 +50,7 @@ int main(int argc, char* argv[])
               << (cartridge.chrRAM ? "RAM" : "ROM")
               << "\n";
 
-    std::cout << "Mirroring: "
+    std::cout << "Header mirroring: "
               << (cartridge.verticalMirroring
                   ? "Vertical" : "Horizontal")
               << "\n";
@@ -72,37 +69,7 @@ int main(int argc, char* argv[])
     bus.connectAPU(apu);
     apu.connectBus(bus);
 
-    std::cout << "\n--- Bus Tests ---\n";
-
-    // Test RAM.
-    bus.cpuWrite(0x0000, 42);
-
-    std::cout << "RAM: "
-        << static_cast<int>(bus.cpuRead(0x0000))
-        << "\n";
-
-    // Test RAM mirroring.
-    std::cout << "RAM mirror: "
-        << static_cast<int>(bus.cpuRead(0x0800))
-        << "\n";
-
-    // Read the first byte of program ROM.
     std::cout << std::hex << std::uppercase;
-
-    std::cout << "First PRG byte: $"
-        << static_cast<int>(bus.cpuRead(0x8000))
-        << "\n";
-
-    // Read the CPU reset vector.
-    uint16_t low = bus.cpuRead(0xFFFC);
-    uint16_t high = bus.cpuRead(0xFFFD);
-
-    uint16_t resetVector = (high << 8) | low;
-
-    std::cout << "Reset vector: $"
-        << resetVector
-        << "\n";
-
 
     CPU cpu;
     cpu.connectBus(bus);
@@ -128,6 +95,7 @@ int main(int argc, char* argv[])
     std::cout << "Status: $"
         << static_cast<int>(cpu.status) << "\n";
 
+    std::cout << std::dec;
     std::cout << "\n--- Emulator Execution ---\n";
 
     Display display;
@@ -171,6 +139,8 @@ int main(int argc, char* argv[])
         // Execute one CPU instruction.
         if (!cpu.step())
         {
+            std::cerr << "CPU execution stopped at PC: $"
+                << std::hex << cpu.pc << std::dec << "\n";
             running = false;
             break;
         }
